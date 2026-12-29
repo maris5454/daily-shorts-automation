@@ -388,11 +388,11 @@ def upload(path, story, credits):
         scopes=["https://www.googleapis.com/auth/youtube.upload"]
     )
     yt = build("youtube", "v3", credentials=creds)
-    description = (
-        ("Spor hikâyesi: gerçek, lisanslı görüntüler. Türkçe anlatım, İngilizce altyazı.\n\n" if story.get("media") == "sports_video" else "Kısa ve şaşırtıcı bilgiler! Türkçe anlatım, İngilizce altyazı.\n\n")
-        "Görsel kaynakları ve lisans bilgileri:\n" + "\n".join(credits) +
-        "\n\n#Shorts #Bilim #Merak"
-    )
+    intro = ("Spor hikâyesi: gerçek, lisanslı görüntüler. Türkçe anlatım, İngilizce altyazı.\\n\\n"
+             if story.get("media") == "sports_video"
+             else "Kısa ve şaşırtıcı bilgiler! Türkçe anlatım, İngilizce altyazı.\\n\\n")
+    hashtag_line = "#Shorts #Spor #Merak" if story.get("media") == "sports_video" else "#Shorts #Bilim #Merak"
+    description = intro + "Görsel kaynakları ve lisans bilgileri:\\n" + "\\n".join(credits) + "\\n\\n" + hashtag_line + "\\n"
     result = yt.videos().insert(
         part="snippet,status",
         body={"snippet": {
@@ -436,21 +436,22 @@ def main():
                 concat_lines.append(f"file '{clip}'")
         else:
             for i, query in enumerate(story["queries"]):
-            photo = os.path.join(td, f"photo_{i}.jpg")
-            scene = os.path.join(td, f"scene_{i}.jpg")
-            clip = os.path.join(td, f"clip_{i}.mp4")
-            source = commons_image(query, photo)
-            # Keep YouTube metadata plain text: Commons Artist fields may contain HTML markup.\n            safe_title = str(source["title"]).replace("<", "").replace(">", "").replace("\\n", " ").strip()\n            safe_license = str(source["license"]).replace("<", "").replace(">", "").strip()\n            credits.append(f'{safe_title} — {safe_license} — {source["url"]}')
-            make_scene(photo, story["tr"], story["en"], i, scene)
-            # Slow zoom creates motion while each licensed photo remains on screen.
-            frames = max(1, int(scene_duration * FPS))
-            vf = f"scale=1200:2133:force_original_aspect_ratio=increase,crop=1200:2133,zoompan=z='min(zoom+0.0007,1.10)':d={frames}:s=1080x1920:fps={FPS},setsar=1,format=yuv420p"
-            subprocess.run([
-                "ffmpeg", "-y", "-loop", "1", "-i", scene, "-t", str(scene_duration),
-                "-vf", vf, "-an", "-c:v", "libx264", "-preset", "veryfast",
-                "-crf", "23", "-r", str(FPS), clip
-            ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-            concat_lines.append(f"file '{clip}'")
+                photo = os.path.join(td, f"photo_{i}.jpg")
+                scene = os.path.join(td, f"scene_{i}.jpg")
+                clip = os.path.join(td, f"clip_{i}.mp4")
+                source = commons_image(query, photo)
+                safe_title = str(source["title"]).replace("<", "").replace(">", "").strip()
+                safe_license = str(source["license"]).replace("<", "").replace(">", "").strip()
+                credits.append(f'{safe_title} — {safe_license} — {source["url"]}')
+                make_scene(photo, story["tr"], story["en"], i, scene)
+                frames = max(1, int(scene_duration * FPS))
+                vf = f"scale=1200:2133:force_original_aspect_ratio=increase,crop=1200:2133,zoompan=z='min(zoom+0.0007,1.10)':d={frames}:s=1080x1920:fps={FPS},setsar=1,format=yuv420p"
+                subprocess.run([
+                    "ffmpeg", "-y", "-loop", "1", "-i", scene, "-t", str(scene_duration),
+                    "-vf", vf, "-an", "-c:v", "libx264", "-preset", "veryfast",
+                    "-crf", "23", "-r", str(FPS), clip
+                ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                concat_lines.append(f"file '{clip}'")
         concat_file = os.path.join(td, "concat.txt")
         Path(concat_file).write_text("\n".join(concat_lines), encoding="utf-8")
         silent = os.path.join(td, "silent.mp4")

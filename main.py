@@ -388,11 +388,11 @@ def upload(path, story, credits):
         scopes=["https://www.googleapis.com/auth/youtube.upload"]
     )
     yt = build("youtube", "v3", credentials=creds)
-    intro = ("Spor hikâyesi: gerçek, lisanslı görüntüler. Türkçe anlatım, İngilizce altyazı.\\n\\n"
+    intro = ("Spor hikâyesi: gerçek, lisanslı görüntüler. Türkçe anlatım, İngilizce altyazı.\n\n"
              if story.get("media") == "sports_video"
-             else "Kısa ve şaşırtıcı bilgiler! Türkçe anlatım, İngilizce altyazı.\\n\\n")
+             else "Kısa ve şaşırtıcı bilgiler! Türkçe anlatım, İngilizce altyazı.\n\n")
     hashtag_line = "#Shorts #Spor #Merak" if story.get("media") == "sports_video" else "#Shorts #Bilim #Merak"
-    description = intro + "Görsel kaynakları ve lisans bilgileri:\\n" + "\\n".join(credits) + "\\n\\n" + hashtag_line + "\\n"
+    description = intro + "Görsel kaynakları ve lisans bilgileri:\n" + "\n".join(credits) + "\n\n" + hashtag_line + "\n"
     result = yt.videos().insert(
         part="snippet,status",
         body={"snippet": {

@@ -166,7 +166,30 @@ def make_scene(photo_path, tr_caption, en_caption, index, out_path):
     photo.save(out_path, "JPEG", quality=92)
 
 async def voice(script, path):
-    await edge_tts.Communicate(script, "tr-TR-AhmetNeural", rate="-3%", volume="+0%").save(path)
+    # Primary: free online Edge TTS. Fallback: local espeak-ng, with no credits or API key.
+    try:
+        await edge_tts.Communicate(script, "tr-TR-AhmetNeural", rate="-3%", volume="+0%").save(path)
+        if Path(path).exists() and Path(path).stat().st_size > 1000:
+            print("Voice provider: Edge TTS")
+            return
+        raise RuntimeError("Edge TTS returned an empty audio file")
+    except Exception as exc:
+        print("Edge TTS unavailable; switching to local espeak-ng:", str(exc)[:180])
+        fallback = path.rsplit(".", 1)[0] + "_fallback.wav"
+        executable = "espeak-ng"
+        if subprocess.run(["bash", "-lc", "command -v espeak-ng >/dev/null 2>&1"], check=False).returncode != 0:
+            executable = "espeak"
+        subprocess.run(
+            [executable, "-v", "tr", "-s", "145", "-w", fallback, script],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
+        )
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", fallback, "-codec:a", "libmp3lame", "-q:a", "3", path],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
+        )
+        if not Path(path).exists() or Path(path).stat().st_size < 1000:
+            raise RuntimeError("Edge TTS ve yerel ses yedeği de başarısız oldu.")
+        print("Voice provider: local espeak-ng fallback")
 
 def probe_duration(path):
     result = subprocess.run(

@@ -1,9 +1,5 @@
 name: Daily YouTube Shorts
 on:
-  push:
-    paths:
-      - 'main.py'
-      - '.github/workflows/daily-shorts.yml'
   workflow_dispatch:
   schedule:
     - cron: '0 17 * * *' # 20:00 Türkiye time

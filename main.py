@@ -113,6 +113,31 @@ STORIES = [
         "tags": ["mantar", "doğa", "orman", "bilim", "shorts"],
         "queries": ["giant honey fungus mushrooms", "Armillaria fungus forest", "mushroom forest floor", "fungal mycelium close up", "Oregon forest mushrooms"]
     }
+    ,
+    {
+        "media": "sports_video",
+        "tr": "Futbolda röveşata, oyuncunun havadayken geriye doğru yaptığı vuruşla topa temas ettiği en zor hareketlerden biridir. Zamanlama, denge ve cesaret ister. Her denemede gol olmaz ama başarılı olduğunda tribünleri ayağa kaldırabilir. İşte futbolun en akrobatik anlarından biri!",
+        "en": "A bicycle kick is one of football's most acrobatic moves. The player jumps backward and strikes the ball while airborne. It takes timing, balance, and courage. Not every attempt scores, but a successful one can electrify a stadium!",
+        "title": "Futbolun En Akrobatik Hareketlerinden: Röveşata",
+        "tags": ["futbol", "röveşata", "spor", "football", "shorts"],
+        "queries": ["association football bicycle kick", "soccer bicycle kick", "football match action", "football player overhead kick", "soccer stadium match"]
+    },
+    {
+        "media": "sports_video",
+        "tr": "Basketbolda smaç yalnızca topu potaya sertçe bırakmak değildir. Oyuncunun sıçrama gücü, havadaki kontrolü ve doğru zamanlaması gerekir. Savunmanın üzerinden gelen güçlü bir smaç, maçın enerjisini bir anda değiştirebilir. Basketbolun en heyecan verici anlarından biri budur!",
+        "en": "A basketball dunk is more than putting the ball through the hoop. It takes explosive jumping power, control in the air, and precise timing. A powerful dunk can instantly change the energy of a game!",
+        "title": "Basketbolda Smaç Neden Bu Kadar Etkileyici?",
+        "tags": ["basketbol", "smaç", "spor", "basketball", "shorts"],
+        "queries": ["basketball slam dunk", "basketball game action", "basketball player dunking", "basketball hoop match", "basketball court competition"]
+    },
+    {
+        "media": "sports_video",
+        "tr": "Teniste servis, her puanın başlangıcıdır ve profesyonel oyuncular topa çok yüksek hızlarda vurabilir. Ancak güçlü servis tek başına yetmez; açı, yerleşim ve rakibin pozisyonunu okumak da önemlidir. Birkaç santimetrelik fark, sayı ile hata arasındaki çizgiyi belirleyebilir!",
+        "en": "The tennis serve starts every point, and professional players can strike the ball at remarkable speeds. But power is not everything: placement, angle, and reading the opponent matter too. A few centimeters can separate an ace from a fault!",
+        "title": "Teniste Servis: Güçten Fazlası",
+        "tags": ["tenis", "servis", "spor", "tennis", "shorts"],
+        "queries": ["tennis serve action", "tennis match court", "tennis player serving", "professional tennis competition", "tennis racket ball action"]
+    }
 ]
 
 W, H, FPS = 1080, 1920, 30
@@ -210,6 +235,89 @@ def commons_image(query, destination):
             print("Commons list-search retry:", term, str(exc)[:140])
     raise RuntimeError("Wikimedia Commons yedek aramaları da sonuç vermedi: " + query)
 
+
+def commons_video(query, destination):
+    """Download only Commons video files with permissive reuse/adaptation licenses."""
+    from html import unescape
+    from io import BytesIO
+    params = {
+        "action": "query", "generator": "search", "gsrsearch": "filetype:video " + query,
+        "gsrnamespace": 6, "gsrlimit": 35, "prop": "imageinfo",
+        "iiprop": "url|extmetadata|mime|size", "format": "json"
+    }
+    url = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(params)
+    req = urllib.request.Request(url, headers={"User-Agent": "DailyShortsBot/1.0 (licensed sports footage)"})
+    with urllib.request.urlopen(req, timeout=30) as response:
+        data = json.loads(response.read().decode("utf-8"))
+    pages = list(data.get("query", {}).get("pages", {}).values())
+    random.shuffle(pages)
+    allowed = ("cc0", "public domain", "cc by ", "cc by-sa ")
+    for page in pages:
+        info = (page.get("imageinfo") or [{}])[0]
+        mime = (info.get("mime") or "").lower()
+        meta = info.get("extmetadata", {})
+        raw_license = unescape(meta.get("LicenseShortName", {}).get("value", "")).lower()
+        license_name = " ".join(raw_license.replace("<", " ").replace(">", " ").split())
+        if not mime.startswith("video/") or not any(x in license_name for x in allowed):
+            continue
+        # Exclude non-commercial, no-derivatives, and unknown license variants.
+        if any(x in license_name for x in ("nc", "nd", "unknown", "fair use")):
+            continue
+        video_url = info.get("url")
+        if not video_url:
+            continue
+        try:
+            request = urllib.request.Request(video_url, headers={"User-Agent": "DailyShortsBot/1.0"})
+            with urllib.request.urlopen(request, timeout=60) as response:
+                raw = response.read()
+            if len(raw) < 10000:
+                continue
+            Path(destination).write_bytes(raw)
+            # Confirm ffmpeg can read the file and it has a usable duration.
+            duration = probe_duration(destination)
+            if duration < 3:
+                continue
+            title = page.get("title", "")
+            page_url = "https://commons.wikimedia.org/wiki/" + urllib.parse.quote(title.replace(" ", "_"))
+            artist = unescape(meta.get("Artist", {}).get("value", "Wikimedia Commons contributor"))
+            artist = " ".join(artist.replace("<", " ").replace(">", " ").split())
+            return {"title": title, "artist": artist, "license": license_name, "url": page_url}
+        except Exception as exc:
+            print("Sports video candidate skipped:", str(exc)[:140])
+    raise RuntimeError("Commons üzerinde uygun lisanslı spor videosu bulunamadı: " + query)
+
+def make_video_overlay(tr_caption, en_caption, index, out_path):
+    canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(canvas, "RGBA")
+    draw.rounded_rectangle((48, 1110, 1032, 1500), radius=38, fill=(0, 0, 0, 205))
+    y = 1160
+    for line in wrap(draw, tr_caption, font(43), 870)[:4]:
+        draw.text((95, y), line, font=font(43), fill=(255,255,255,255), stroke_width=1, stroke_fill=(0,0,0,255))
+        y += 66
+    draw.rounded_rectangle((48, 1530, 1032, 1840), radius=34, fill=(0, 0, 0, 190))
+    y = 1580
+    for line in wrap(draw, en_caption, font(32), 870)[:4]:
+        draw.text((95, y), line, font=font(32), fill=(190,235,255,255))
+        y += 52
+    draw.rounded_rectangle((54, 72, 300, 150), radius=28, fill=(0,0,0,165), outline=(255,255,255,100), width=2)
+    draw.text((82, 91), f"SPOR  •  {index+1}/5", font=font(28), fill=(255,255,255,255))
+    canvas.save(out_path)
+
+def make_sports_clip(source_path, overlay_path, duration, output_path):
+    # Loop short source clips if needed; mute original broadcast audio and use original narration.
+    vf = (
+        "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,"
+        "crop=1080:1920,fps=30,setsar=1[bg];"
+        "[1:v]format=rgba[ov];[bg][ov]overlay=0:0:shortest=0,"
+        "format=yuv420p[outv]"
+    )
+    subprocess.run([
+        "ffmpeg", "-y", "-stream_loop", "-1", "-i", source_path, "-i", overlay_path,
+        "-t", str(duration), "-filter_complex", vf, "-map", "[outv]", "-an",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-r", str(FPS),
+        output_path
+    ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
 def make_scene(photo_path, tr_caption, en_caption, index, out_path):
     photo = Image.open(photo_path).convert("RGB")
     # Fill a vertical frame without stretching the source.
@@ -281,7 +389,7 @@ def upload(path, story, credits):
     )
     yt = build("youtube", "v3", credentials=creds)
     description = (
-        "Kısa ve şaşırtıcı bilgiler! Türkçe anlatım, İngilizce altyazı.\n\n"
+        ("Spor hikâyesi: gerçek, lisanslı görüntüler. Türkçe anlatım, İngilizce altyazı.\n\n" if story.get("media") == "sports_video" else "Kısa ve şaşırtıcı bilgiler! Türkçe anlatım, İngilizce altyazı.\n\n")
         "Görsel kaynakları ve lisans bilgileri:\n" + "\n".join(credits) +
         "\n\n#Shorts #Bilim #Merak"
     )
@@ -289,7 +397,7 @@ def upload(path, story, credits):
         part="snippet,status",
         body={"snippet": {
             "title": story["title"][:100], "description": description[:4900],
-            "tags": story["tags"] + ["shorts", "bilgi", "facts"], "categoryId": "27"
+            "tags": story["tags"] + ["shorts"], "categoryId": ("17" if story.get("media") == "sports_video" else "27")
         }, "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False}},
         media_body=MediaFileUpload(path, mimetype="video/mp4", resumable=True)
     ).execute()
@@ -315,7 +423,19 @@ def main():
             total = probe_duration(audio)
         scene_duration = total / 5
         credits, concat_lines = [], []
-        for i, query in enumerate(story["queries"]):
+        if story.get("media") == "sports_video":
+            # Sports stories require five real, independently licensed video clips.
+            for i, query in enumerate(story["queries"]):
+                source_video = os.path.join(td, f"sports_source_{i}.webm")
+                overlay = os.path.join(td, f"sports_overlay_{i}.png")
+                clip = os.path.join(td, f"clip_{i}.mp4")
+                source = commons_video(query, source_video)
+                credits.append(f'{source["title"]} — {source["artist"]} — {source["license"]} — {source["url"]}')
+                make_video_overlay(story["tr"], story["en"], i, overlay)
+                make_sports_clip(source_video, overlay, scene_duration, clip)
+                concat_lines.append(f"file '{clip}'")
+        else:
+            for i, query in enumerate(story["queries"]):
             photo = os.path.join(td, f"photo_{i}.jpg")
             scene = os.path.join(td, f"scene_{i}.jpg")
             clip = os.path.join(td, f"clip_{i}.mp4")

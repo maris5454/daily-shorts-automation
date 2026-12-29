@@ -12,6 +12,9 @@ on:
         default: all
   schedule:
     - cron: '0 17 * * *' # 20:00 Türkiye time
+concurrency:
+  group: daily-shorts
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:

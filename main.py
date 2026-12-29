@@ -42,6 +42,76 @@ STORIES = [
         "title": "Ay, Dünya'dan Her Yıl Uzaklaşıyor! #Bilim",
         "tags": ["ay", "dünya", "uzay", "bilim", "shorts"],
         "queries": ["Moon Earth from space", "full Moon close up", "Earth Moon NASA", "lunar surface", "Moon in space"]
+    },
+    {
+        "tr": "Deniz samurları uyurken birbirlerinden uzaklaşmamak için bazen el ele tutuşur. Böylece akıntının onları ayırma ihtimali azalır. Yosunlara sarıldıkları da görülür. Küçük bir davranış gibi görünse de yavrularını korumalarına ve dinlenmelerine yardımcı olur. Doğada dayanışmanın çok sevimli bir örneği!",
+        "en": "Sea otters sometimes hold hands while resting so they don't drift apart. They may also wrap themselves in kelp. This small behavior can help them stay together while floating. It's a charming example of cooperation in nature!",
+        "title": "Deniz Samurları Neden El Ele Tutuşuyor?",
+        "tags": ["deniz samuru", "hayvanlar", "okyanus", "doğa", "shorts"],
+        "queries": ["sea otters holding hands", "sea otter floating kelp", "sea otter close up", "sea otter family", "sea otter ocean"]
+    },
+    {
+        "tr": "Zürafaların dili yaklaşık yarım metre uzunluğa ulaşabilir. Koyu renkli dilleri, ağaçların dikenli dalları arasından yaprak toplarken işlerine yarar. Kalın ve dayanıklı yapısı sayesinde dikenlerden daha az etkilenirler. Yani zürafaların uzun boyunları kadar dilleri de oldukça şaşırtıcı!",
+        "en": "A giraffe's tongue can reach around half a meter long. It helps the animal grasp leaves between thorny branches. Its tough surface offers protection while feeding. A giraffe's tongue is almost as remarkable as its long neck!",
+        "title": "Zürafaların Dili Yarım Metreye Ulaşabiliyor!",
+        "tags": ["zürafa", "hayvanlar", "doğa", "şaşırtıcı bilgiler", "shorts"],
+        "queries": ["giraffe long tongue", "giraffe eating leaves", "giraffe close up", "giraffe acacia tree", "giraffe wildlife"]
+    },
+    {
+        "tr": "Ağaçkakanların dilleri bazı türlerde kafataslarının çevresine kadar uzanan özel bir yapıyla desteklenir. Bu yapı, dili hızla uzatıp böcekleri yakalamalarına yardımcı olur. Ayrıca güçlü gagalarıyla ağaç kabuğunu delerken başlarını koruyan uyumları vardır. Ağaçkakanlar adeta doğanın özel tasarım ustaları!",
+        "en": "In some woodpecker species, the tongue is supported by a structure that wraps around the skull. This helps the bird extend its tongue to catch insects. Their bodies are remarkably adapted for pecking into wood!",
+        "title": "Ağaçkakanların Dili Kafataslarının Çevresine Uzanıyor!",
+        "tags": ["ağaçkakan", "kuşlar", "hayvanlar", "bilim", "shorts"],
+        "queries": ["woodpecker close up", "woodpecker tongue", "woodpecker tree trunk", "woodpecker feeding", "woodpecker bird"]
+    },
+    {
+        "tr": "Satürn'ün yoğunluğu sudan daha düşüktür. Yeterince büyük bir su okyanusu hayal edebilseydik, Satürn ortalama olarak yüzebilirdi. Elbette böyle bir okyanus gerçekte yok; bu yalnızca gezegenin ortalama yoğunluğunu anlatan eğlenceli bir karşılaştırma. Halkalı gezegenin özellikleri gerçekten şaşırtıcı!",
+        "en": "Saturn is less dense than water on average. In a hypothetical ocean large enough, the planet would float. No such ocean exists, of course; it's a fun way to understand Saturn's average density. The ringed planet is full of surprises!",
+        "title": "Satürn Dev Bir Okyanusta Yüzebilir miydi?",
+        "tags": ["satürn", "uzay", "gezegenler", "bilim", "shorts"],
+        "queries": ["Saturn planet NASA", "Saturn rings close up", "Saturn from space", "Saturn planet illustration", "Saturn solar system"]
+    },
+    {
+        "tr": "Karıncalar kendi ağırlıklarının birçok katını taşıyabilir. Bunun nedeni yalnızca güçlü kasları değil, küçük vücutlarının fiziksel ölçüleridir. Boyutları küçüldükçe vücut ağırlıklarına oranla daha fazla yük kaldırabilirler. Minik olmaları, onları inanılmaz güçlü gösteren sırlardan biri!",
+        "en": "Ants can carry many times their own body weight. Their impressive strength is partly related to their tiny size and body structure. Compared with their weight, they can move surprisingly heavy loads. Small really can be mighty!",
+        "title": "Karıncalar Kendi Ağırlıklarının Kaç Katını Taşır?",
+        "tags": ["karınca", "böcekler", "doğa", "bilim", "shorts"],
+        "queries": ["ant carrying leaf macro", "ants carrying food", "ant close up macro", "ant colony", "ants on forest floor"]
+    },
+    {
+        "tr": "Muzlar botanik açıdan birer meyvedir ve bitkinin otsu gövdesi her sezon yeniden büyür. Muz ağacı diye bilinen bitki aslında gerçek bir ağaç değil, dev bir otsu bitkidir. Üstelik muz salkımları yukarı doğru kıvrılarak gelişir. Marketten aldığın muzun arkasında ilginç bir bitki dünyası var!",
+        "en": "The banana plant is not technically a tree. It is a giant herb, and its soft stem grows from an underground structure. Banana fruits also curve upward as they develop. The everyday banana has a surprisingly unusual biology!",
+        "title": "Muz Ağacı Aslında Ağaç Değil!",
+        "tags": ["muz", "bitkiler", "doğa", "bilgi", "shorts"],
+        "queries": ["banana plant bunch", "banana flower close up", "banana plantation", "banana plant leaves", "banana fruit growing"]
+    },
+    {
+        "tr": "Ahtapotların aksine, bazı mürekkep balıkları derilerindeki özel hücrelerle renk ve desen değiştirebilir. Bu yetenek saklanmalarına, iletişim kurmalarına ve avcıların dikkatini dağıtmalarına yardım eder. Derileri adeta canlı bir ekrana dönüşür. Denizlerin kamuflaj ustaları gerçekten büyüleyici!",
+        "en": "Cuttlefish can change color and patterns using specialized cells in their skin. This helps them camouflage, communicate, and distract predators. Their skin works almost like a living display. They are masters of disguise beneath the sea!",
+        "title": "Mürekkep Balıkları Derilerini Ekran Gibi Değiştirebiliyor!",
+        "tags": ["mürekkep balığı", "deniz", "hayvanlar", "bilim", "shorts"],
+        "queries": ["cuttlefish changing color", "cuttlefish underwater", "cuttlefish close up", "cuttlefish camouflage", "cuttlefish on reef"]
+    },
+    {
+        "tr": "Şimşek, çevresindeki havayı Güneş'in yüzeyinden bile daha sıcak hale getirebilir. Bu aşırı ısınan hava çok hızlı genleşir ve gök gürültüsü dediğimiz ses dalgasını oluşturur. Yani gök gürültüsü, yıldırımın çevresindeki havayı aniden ısıtmasının sonucudur. Fırtınalar muazzam bir enerji taşır!",
+        "en": "Lightning can heat the air around it to temperatures hotter than the surface of the Sun. The superheated air expands rapidly, creating the sound wave we hear as thunder. Thunder is the result of lightning heating the air very suddenly!",
+        "title": "Şimşek, Güneş'in Yüzeyinden Daha Sıcak Olabilir!",
+        "tags": ["şimşek", "hava durumu", "bilim", "doğa", "shorts"],
+        "queries": ["lightning storm photograph", "lightning bolt night", "thunderstorm clouds", "lightning over landscape", "lightning sky"]
+    },
+    {
+        "tr": "İnsan burnu çok sayıda farklı kokuyu ayırt edebilir. Koku duyusu, hafıza ve duygularla yakından bağlantılı beyin bölgelerine ulaşır. Bu yüzden yıllar önce duyduğun bir koku, seni bir anda eski bir anıya götürebilir. Bazen tek bir koku, koca bir geçmişi hatırlatır!",
+        "en": "Your sense of smell is closely connected to brain regions involved in memory and emotion. That's why a familiar scent can suddenly bring back a vivid memory from years ago. Sometimes one smell can unlock an entire moment!",
+        "title": "Bir Koku Seni Yıllar Öncesine Nasıl Götürüyor?",
+        "tags": ["insan vücudu", "beyin", "hafıza", "bilim", "shorts"],
+        "queries": ["human nose smell concept", "scent flowers close up", "brain scientific illustration", "perfume bottle flowers", "person smelling flower"]
+    },
+    {
+        "tr": "Dünyadaki en büyük canlılardan biri tek bir mantar organizması olabilir. ABD'nin Oregon bölgesinde yer altında kilometrelerce yayılan dev bir bal mantarı ağı keşfedildi. Yüzeyde gördüğümüz mantarlar, çok daha geniş bir yer altı ağının yalnızca küçük parçaları olabilir. Ormanların gizli dünyası şaşırtıcı!",
+        "en": "One of the world's largest living organisms may be a single fungus. A giant honey fungus network in Oregon spreads across a huge area underground. The mushrooms we see can be only small visible parts of a much larger hidden network!",
+        "title": "Dünyanın En Büyük Canlılarından Biri Yer Altında!",
+        "tags": ["mantar", "doğa", "orman", "bilim", "shorts"],
+        "queries": ["giant honey fungus mushrooms", "Armillaria fungus forest", "mushroom forest floor", "fungal mycelium close up", "Oregon forest mushrooms"]
     }
 ]
 

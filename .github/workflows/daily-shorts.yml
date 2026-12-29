@@ -24,10 +24,19 @@ jobs:
           python-version: '3.11'
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
       - run: pip install -r requirements.txt
+      - name: Restore 24-hour stock video API cache
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: sports-video-cache-v1-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            sports-video-cache-v1-${{ runner.os }}-
       - name: Generate and publish
         env:
           YOUTUBE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID || secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET || secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
           SHORTS_CATEGORY: ${{ github.event.inputs.category || 'all' }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
         run: python main.py

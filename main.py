@@ -404,7 +404,9 @@ def upload(path, story, credits):
     print("Published:", result.get("id"))
 
 def main():
-    story = random.choice(STORIES)
+    category = os.getenv("SHORTS_CATEGORY", "all").strip().lower()
+    candidates = [item for item in STORIES if category != "sports" or item.get("media") == "sports_video"]
+    story = random.choice(candidates or STORIES)
     print("Selected story:", story["title"])
     with tempfile.TemporaryDirectory() as td:
         audio = os.path.join(td, "voice.mp3")

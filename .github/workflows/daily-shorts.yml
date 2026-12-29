@@ -1,5 +1,8 @@
 name: Daily YouTube Shorts
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       category:

@@ -286,6 +286,98 @@ def commons_video(query, destination):
             print("Sports video candidate skipped:", str(exc)[:140])
     raise RuntimeError("Commons üzerinde uygun lisanslı spor videosu bulunamadı: " + query)
 
+def cached_api_json(provider, query, fetch_url, headers=None):
+    import hashlib, time
+    cache_dir = Path(".cache") / provider
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    key = hashlib.sha256(query.lower().encode("utf-8")).hexdigest()
+    cache_file = cache_dir / (key + ".json")
+    if cache_file.exists() and time.time() - cache_file.stat().st_mtime < 86400:
+        return json.loads(cache_file.read_text(encoding="utf-8"))
+    req = urllib.request.Request(fetch_url, headers=headers or {"User-Agent": "DailyShortsBot/1.0"})
+    with urllib.request.urlopen(req, timeout=35) as response:
+        data = json.loads(response.read().decode("utf-8"))
+    cache_file.write_text(json.dumps(data), encoding="utf-8")
+    return data
+
+def stock_video(query, destination, provider):
+    """Fetch a reusable stock sports clip and retain source attribution."""
+    if provider == "pexels":
+        api_key = os.getenv("PEXELS_API_KEY", "").strip()
+        if not api_key:
+            raise RuntimeError("PEXELS_API_KEY is not configured")
+        params = urllib.parse.urlencode({"query": query, "orientation": "portrait", "size": "medium", "per_page": 20})
+        data = cached_api_json("pexels", query, "https://api.pexels.com/v1/videos/search?" + params,
+                               {"Authorization": api_key, "User-Agent": "DailyShortsBot/1.0"})
+        candidates = data.get("videos", [])
+        random.shuffle(candidates)
+        for item in candidates:
+            files = sorted(item.get("video_files", []),
+                           key=lambda x: (x.get("file_type") != "video/mp4", abs((x.get("width") or 0) - 1080)))
+            for vf in files:
+                link = vf.get("link")
+                if not link or vf.get("file_type") != "video/mp4":
+                    continue
+                try:
+                    req = urllib.request.Request(link, headers={"User-Agent": "DailyShortsBot/1.0"})
+                    with urllib.request.urlopen(req, timeout=60) as response:
+                        Path(destination).write_bytes(response.read())
+                    if probe_duration(destination) < 3:
+                        continue
+                    return {"title": "Pexels video " + str(item.get("id")),
+                            "artist": item.get("user", {}).get("name", "Pexels creator"),
+                            "license": "Pexels License", "url": item.get("url", "https://www.pexels.com"),
+                            "provider": "Pexels"}
+                except Exception as exc:
+                    print("Pexels video candidate skipped:", str(exc)[:140])
+        raise RuntimeError("Pexels uygun video bulamadı: " + query)
+
+    api_key = os.getenv("PIXABAY_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("PIXABAY_API_KEY is not configured")
+    params = urllib.parse.urlencode({"key": api_key, "q": query, "video_type": "film",
+                                     "category": "sports", "safesearch": "true",
+                                     "order": "popular", "per_page": 20})
+    data = cached_api_json("pixabay", query, "https://pixabay.com/api/videos/?" + params)
+    candidates = data.get("hits", [])
+    random.shuffle(candidates)
+    for item in candidates:
+        videos = item.get("videos", {})
+        variants = sorted(videos.values(), key=lambda x: (x.get("width", 0) < 720, -x.get("width", 0)))
+        for vf in variants:
+            link = vf.get("url")
+            if not link:
+                continue
+            try:
+                req = urllib.request.Request(link, headers={"User-Agent": "DailyShortsBot/1.0"})
+                with urllib.request.urlopen(req, timeout=60) as response:
+                    Path(destination).write_bytes(response.read())
+                if probe_duration(destination) < 3:
+                    continue
+                return {"title": "Pixabay video " + str(item.get("id")),
+                        "artist": "Pixabay contributor " + str(item.get("user", "")),
+                        "license": "Pixabay Content License",
+                        "url": item.get("pageURL", "https://pixabay.com/videos/"),
+                        "provider": "Pixabay"}
+            except Exception as exc:
+                print("Pixabay video candidate skipped:", str(exc)[:140])
+    raise RuntimeError("Pixabay uygun video bulamadı: " + query)
+
+def find_sports_video(query, destination):
+    errors = []
+    for provider in ("pexels", "pixabay"):
+        if (provider == "pexels" and not os.getenv("PEXELS_API_KEY")) or (provider == "pixabay" and not os.getenv("PIXABAY_API_KEY")):
+            continue
+        try:
+            return stock_video(query, destination, provider)
+        except Exception as exc:
+            errors.append(provider + ": " + str(exc)[:180])
+    try:
+        return commons_video(query, destination)
+    except Exception as exc:
+        errors.append("Wikimedia: " + str(exc)[:180])
+    raise RuntimeError("Hiçbir kaynakta uygun lisanslı spor videosu bulunamadı. " + " | ".join(errors))
+
 def make_video_overlay(tr_caption, en_caption, index, out_path):
     canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     draw = ImageDraw.Draw(canvas, "RGBA")
@@ -431,8 +523,10 @@ def main():
                 source_video = os.path.join(td, f"sports_source_{i}.webm")
                 overlay = os.path.join(td, f"sports_overlay_{i}.png")
                 clip = os.path.join(td, f"clip_{i}.mp4")
-                source = commons_video(query, source_video)
+                source = find_sports_video(query, source_video)
                 credits.append(f'{source["title"]} — {source["artist"]} — {source["license"]} — {source["url"]}')
+                if source.get("provider") in ("Pexels", "Pixabay"):
+                    credits.append(f'Video provided by {source["provider"]} — https://www.{source["provider"].lower()}.com')
                 make_video_overlay(story["tr"], story["en"], i, overlay)
                 make_sports_clip(source_video, overlay, scene_duration, clip)
                 concat_lines.append(f"file '{clip}'")

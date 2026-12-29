@@ -539,11 +539,23 @@ def main():
                 make_sports_clip(source_video, overlay, scene_duration, clip)
                 concat_lines.append(f"file '{clip}'")
         else:
+            last_good_photo = None
+            last_good_source = None
             for i, query in enumerate(story["queries"]):
                 photo = os.path.join(td, f"photo_{i}.jpg")
                 scene = os.path.join(td, f"scene_{i}.jpg")
                 clip = os.path.join(td, f"clip_{i}.mp4")
-                source = commons_image(query, photo)
+                try:
+                    source = commons_image(query, photo)
+                    last_good_photo = photo
+                    last_good_source = source
+                except Exception as exc:
+                    if last_good_photo is None:
+                        raise
+                    # A single failed image search must not cancel the daily upload.
+                    Path(photo).write_bytes(Path(last_good_photo).read_bytes())
+                    source = last_good_source
+                    print("Image search failed; reusing the last credited image:", query, str(exc)[:160])
                 safe_title = str(source["title"]).replace("<", "").replace(">", "").strip()
                 safe_license = str(source["license"]).replace("<", "").replace(">", "").strip()
                 credits.append(f'{safe_title} — {safe_license} — {source["url"]}')

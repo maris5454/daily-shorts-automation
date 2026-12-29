@@ -410,7 +410,7 @@ def make_sports_clip(source_path, overlay_path, duration, output_path):
         output_path
     ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
-def make_scene(photo_path, tr_caption, en_caption, index, out_path):
+def make_scene(photo_path, tr_caption, en_caption, index, out_path, title):
     photo = Image.open(photo_path).convert("RGB")
     # Fill a vertical frame without stretching the source.
     scale = max(W / photo.width, H / photo.height)
@@ -420,6 +420,13 @@ def make_scene(photo_path, tr_caption, en_caption, index, out_path):
     photo = photo.crop((left, top, left + W, top + H))
     photo = ImageEnhance.Brightness(photo).enhance(0.62)
     draw = ImageDraw.Draw(photo, "RGBA")
+    draw.rounded_rectangle((48, 190, 1032, 500), radius=38, fill=(0, 0, 0, 205), outline=(255,255,255,120), width=3)
+    title_font = font(54)
+    title_lines = wrap(draw, title, title_font, 860)
+    title_y = 245 if len(title_lines) <= 3 else 215
+    for line in title_lines[:4]:
+        draw.text((95, title_y), line, font=title_font, fill=(255, 230, 90, 255), stroke_width=2, stroke_fill=(0,0,0,255))
+        title_y += 68
     draw.rounded_rectangle((54, 72, 300, 150), radius=28, fill=(0, 0, 0, 150), outline=(255,255,255,100), width=2)
     draw.text((82, 91), f"GERÇEKLER  •  {index+1}/5", font=font(28), fill=(255,255,255,255))
     # Readable Turkish narration cue and English subtitle panels.
@@ -483,7 +490,9 @@ def upload(path, story, credits):
     intro = ("Spor hikâyesi: gerçek, lisanslı görüntüler. Türkçe anlatım, İngilizce altyazı.\n\n"
              if story.get("media") == "sports_video"
              else "Kısa ve şaşırtıcı bilgiler! Türkçe anlatım, İngilizce altyazı.\n\n")
-    hashtag_line = "#Shorts #Spor #Merak" if story.get("media") == "sports_video" else "#Shorts #Bilim #Merak"
+    # Topic-specific hashtags: match each upload instead of repeating generic tags.
+    topic_tags = ["#" + "".join(ch for ch in tag.title() if ch.isalnum()) for tag in story["tags"][:4]]
+    hashtag_line = " ".join(["#Shorts"] + topic_tags)
     description = intro + "Görsel kaynakları ve lisans bilgileri:\n" + "\n".join(credits) + "\n\n" + hashtag_line + "\n"
     result = yt.videos().insert(
         part="snippet,status",
@@ -550,7 +559,7 @@ def main():
                 safe_title = str(source["title"]).replace("<", "").replace(">", "").strip()
                 safe_license = str(source["license"]).replace("<", "").replace(">", "").strip()
                 credits.append(f'{safe_title} — {safe_license} — {source["url"]}')
-                make_scene(photo, story["tr"], story["en"], i, scene)
+                make_scene(photo, story["tr"], story["en"], i, scene, story["title"])
                 frames = max(1, int(scene_duration * FPS))
                 vf = f"scale=1200:2133:force_original_aspect_ratio=increase,crop=1200:2133,zoompan=z='min(zoom+0.0007,1.10)':d={frames}:s=1080x1920:fps={FPS},setsar=1,format=yuv420p"
                 subprocess.run([

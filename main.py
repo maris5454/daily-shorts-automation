@@ -227,7 +227,7 @@ def main():
             scene = os.path.join(td, f"scene_{i}.jpg")
             clip = os.path.join(td, f"clip_{i}.mp4")
             source = commons_image(query, photo)
-            credits.append(f'{source["title"]} — {source["artist"]} — {source["license"]} — {source["url"]}')
+            # Keep YouTube metadata plain text: Commons Artist fields may contain HTML markup.\n            safe_title = str(source["title"]).replace("<", "").replace(">", "").replace("\\n", " ").strip()\n            safe_license = str(source["license"]).replace("<", "").replace(">", "").strip()\n            credits.append(f'{safe_title} — {safe_license} — {source["url"]}')
             make_scene(photo, story["tr"], story["en"], i, scene)
             # Slow zoom creates motion while each licensed photo remains on screen.
             frames = max(1, int(scene_duration * FPS))

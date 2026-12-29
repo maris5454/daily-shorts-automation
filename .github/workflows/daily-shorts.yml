@@ -1,6 +1,15 @@
 name: Daily YouTube Shorts
 on:
   workflow_dispatch:
+    inputs:
+      category:
+        description: 'Test category'
+        required: false
+        type: choice
+        options:
+          - all
+          - sports
+        default: all
   schedule:
     - cron: '0 17 * * *' # 20:00 Türkiye time
 permissions:
@@ -20,4 +29,5 @@ jobs:
           YOUTUBE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID || secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET || secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          SHORTS_CATEGORY: ${{ github.event.inputs.category || 'all' }}
         run: python main.py

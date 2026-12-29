@@ -108,6 +108,36 @@ def commons_image(query, destination):
                     print("Image candidate skipped:", str(exc)[:120])
         except Exception as exc:
             print("Commons search retry:", term, str(exc)[:160])
+    # Last-resort Commons API endpoint: list=search (the generator endpoint can return no pages).
+    fallback_terms = [query, query.split()[0], "bird wildlife", "animal wildlife"]
+    for term in fallback_terms:
+        try:
+            params = {"action":"query","list":"search","srsearch":"filetype:bitmap " + term,
+                      "srnamespace":6,"srlimit":20,"format":"json"}
+            url = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(params)
+            req = urllib.request.Request(url, headers={"User-Agent":"DailyShortsBot/1.0 (educational video; contact: bot@example.com)"})
+            with urllib.request.urlopen(req, timeout=25) as response:
+                data = json.loads(response.read().decode("utf-8"))
+            hits = data.get("query", {}).get("search", [])
+            random.shuffle(hits)
+            for hit in hits:
+                title = hit.get("title", "")
+                if not title:
+                    continue
+                file_url = "https://commons.wikimedia.org/wiki/Special:FilePath/" + urllib.parse.quote(title.replace(" ", "_")) + "?width=1200"
+                try:
+                    req = urllib.request.Request(file_url, headers={"User-Agent":"DailyShortsBot/1.0"})
+                    with urllib.request.urlopen(req, timeout=30) as response:
+                        raw = response.read()
+                    image = Image.open(BytesIO(raw)).convert("RGB")
+                    image.save(destination, "JPEG", quality=92)
+                    page_url = "https://commons.wikimedia.org/wiki/" + urllib.parse.quote(title.replace(" ", "_"))
+                    print("Commons fallback image found:", title)
+                    return {"title":title,"artist":"Wikimedia Commons contributor","license":"See file page","url":page_url}
+                except Exception as exc:
+                    print("Fallback candidate skipped:", str(exc)[:100])
+        except Exception as exc:
+            print("Commons list-search retry:", term, str(exc)[:140])
     raise RuntimeError("Wikimedia Commons yedek aramaları da sonuç vermedi: " + query)
 
 def make_scene(photo_path, tr_caption, en_caption, index, out_path):

@@ -438,7 +438,7 @@ def make_scene(photo_path, tr_caption, en_caption, index, out_path):
 async def voice(script, path):
     # Primary: free online Edge TTS. Fallback: local espeak-ng, with no credits or API key.
     try:
-        await edge_tts.Communicate(script, "tr-TR-AhmetNeural", rate="-3%", volume="+0%").save(path)
+        await edge_tts.Communicate(script, "tr-TR-AhmetNeural", rate="+12%", volume="+0%").save(path)
         if Path(path).exists() and Path(path).stat().st_size > 1000:
             print("Voice provider: Edge TTS")
             return
@@ -450,7 +450,7 @@ async def voice(script, path):
         if subprocess.run(["bash", "-lc", "command -v espeak-ng >/dev/null 2>&1"], check=False).returncode != 0:
             executable = "espeak"
         subprocess.run(
-            [executable, "-v", "tr", "-s", "145", "-w", fallback, script],
+            [executable, "-v", "tr", "-s", "165", "-w", fallback, script],
             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
         )
         subprocess.run(
@@ -513,16 +513,7 @@ def main():
         final_video = os.path.join(td, "short.mp4")
         asyncio.run(voice(story["tr"], audio))
         total = probe_duration(audio)
-        # Ensure the finished Short meets the 30-second minimum without cutting narration.
-        if total < 31:
-            stretched_audio = os.path.join(td, "voice_extended.mp3")
-            tempo = max(0.75, total / 31.0)
-            subprocess.run([
-                "ffmpeg", "-y", "-i", audio, "-filter:a", f"atempo={tempo:.5f}",
-                "-c:a", "libmp3lame", "-q:a", "3", stretched_audio
-            ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-            audio = stretched_audio
-            total = probe_duration(audio)
+        # Keep narration at its natural pace; Shorts do not need to be padded by slowing speech.
         scene_duration = total / 5
         credits, concat_lines = [], []
         if story.get("media") == "sports_video":
@@ -581,8 +572,8 @@ def main():
             "-movflags", "+faststart", final_video
         ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         final_duration = probe_duration(final_video)
-        if final_duration < 30 or final_duration > 60:
-            raise RuntimeError(f"Video süresi hedef dışında: {final_duration:.1f} saniye. Yayın iptal edildi.")
+        if final_duration < 10 or final_duration > 60:
+            raise RuntimeError(f"Video süresi hedef dışında (10–60 saniye): {final_duration:.1f} saniye. Yayın iptal edildi.")
         print(f"Video hazır: {final_duration:.1f} saniye, 5 farklı görsel sahne, Türkçe ses ve İngilizce altyazı.")
         upload(final_video, story, credits)
 

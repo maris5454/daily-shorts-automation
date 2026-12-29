@@ -210,6 +210,16 @@ def main():
         final_video = os.path.join(td, "short.mp4")
         asyncio.run(voice(story["tr"], audio))
         total = probe_duration(audio)
+        # Ensure the finished Short meets the 30-second minimum without cutting narration.
+        if total < 31:
+            stretched_audio = os.path.join(td, "voice_extended.mp3")
+            tempo = max(0.75, total / 31.0)
+            subprocess.run([
+                "ffmpeg", "-y", "-i", audio, "-filter:a", f"atempo={tempo:.5f}",
+                "-c:a", "libmp3lame", "-q:a", "3", stretched_audio
+            ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            audio = stretched_audio
+            total = probe_duration(audio)
         scene_duration = total / 5
         credits, concat_lines = [], []
         for i, query in enumerate(story["queries"]):

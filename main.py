@@ -66,38 +66,49 @@ def wrap(draw, value, fnt, max_width):
     return result
 
 def commons_image(query, destination):
-    params = {
-        "action": "query", "generator": "search", "gsrsearch": query,
-        "gsrnamespace": 6, "gsrlimit": 8, "prop": "imageinfo",
-        "iiprop": "url|extmetadata", "iiurlwidth": 1200,
-        "format": "json"
-    }
-    url = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(params)
-    req = urllib.request.Request(url, headers={"User-Agent": "DailyShortsBot/1.0 (educational video; contact: creator)"})
-    with urllib.request.urlopen(req, timeout=25) as response:
-        data = json.loads(response.read().decode("utf-8"))
-    pages = list(data.get("query", {}).get("pages", {}).values())
-    random.shuffle(pages)
-    for page in pages:
-        info = (page.get("imageinfo") or [{}])[0]
-        image_url = info.get("thumburl") or info.get("url")
-        if not image_url:
+    # Retry progressively broader Commons searches; a single missing image must not stop the whole video.
+    terms = [query, query.replace(" inside ", " "), query.split()[0], "honey bee" if "bee" in query else query.split()[0]]
+    seen = set()
+    from io import BytesIO
+    for term in terms:
+        term = term.strip()
+        if not term or term.lower() in seen:
             continue
+        seen.add(term.lower())
+        params = {
+            "action": "query", "generator": "search", "gsrsearch": term,
+            "gsrnamespace": 6, "gsrlimit": 15, "prop": "imageinfo",
+            "iiprop": "url|extmetadata", "iiurlwidth": 1200, "format": "json"
+        }
+        url = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(params)
+        req = urllib.request.Request(url, headers={"User-Agent": "DailyShortsBot/1.0 (educational video)"})
         try:
-            request = urllib.request.Request(image_url, headers={"User-Agent": "DailyShortsBot/1.0"})
-            with urllib.request.urlopen(request, timeout=30) as response:
-                raw = response.read()
-            from io import BytesIO
-            image = Image.open(BytesIO(raw)).convert("RGB")
-            image.save(destination, "JPEG", quality=92)
-            meta = info.get("extmetadata", {})
-            artist = meta.get("Artist", {}).get("value", "Wikimedia Commons contributor")
-            license_name = meta.get("LicenseShortName", {}).get("value", "license shown on Commons")
-            page_url = page.get("canonicalurl", "https://commons.wikimedia.org/")
-            return {"title": page.get("title", ""), "artist": artist, "license": license_name, "url": page_url}
+            with urllib.request.urlopen(req, timeout=25) as response:
+                data = json.loads(response.read().decode("utf-8"))
+            pages = list(data.get("query", {}).get("pages", {}).values())
+            random.shuffle(pages)
+            for page in pages:
+                info = (page.get("imageinfo") or [{}])[0]
+                image_url = info.get("thumburl") or info.get("url")
+                if not image_url:
+                    continue
+                try:
+                    request = urllib.request.Request(image_url, headers={"User-Agent": "DailyShortsBot/1.0"})
+                    with urllib.request.urlopen(request, timeout=30) as response:
+                        raw = response.read()
+                    image = Image.open(BytesIO(raw)).convert("RGB")
+                    image.save(destination, "JPEG", quality=92)
+                    meta = info.get("extmetadata", {})
+                    artist = meta.get("Artist", {}).get("value", "Wikimedia Commons contributor")
+                    license_name = meta.get("LicenseShortName", {}).get("value", "license shown on Commons")
+                    page_url = "https://commons.wikimedia.org/wiki/" + urllib.parse.quote(page.get("title", "").replace(" ", "_"))
+                    print("Commons image found for:", term)
+                    return {"title": page.get("title", ""), "artist": artist, "license": license_name, "url": page_url}
+                except Exception as exc:
+                    print("Image candidate skipped:", str(exc)[:120])
         except Exception as exc:
-            print("Image candidate skipped:", str(exc)[:160])
-    raise RuntimeError("Wikimedia Commons'ta uygun görsel bulunamadı: " + query)
+            print("Commons search retry:", term, str(exc)[:160])
+    raise RuntimeError("Wikimedia Commons yedek aramaları da sonuç vermedi: " + query)
 
 def make_scene(photo_path, tr_caption, en_caption, index, out_path):
     photo = Image.open(photo_path).convert("RGB")

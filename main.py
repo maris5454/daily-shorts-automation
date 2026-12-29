@@ -251,7 +251,7 @@ def commons_video(query, destination):
         data = json.loads(response.read().decode("utf-8"))
     pages = list(data.get("query", {}).get("pages", {}).values())
     random.shuffle(pages)
-    allowed = ("cc0", "public domain", "cc by ", "cc by-sa ")
+    allowed = ("cc0", "public domain", "cc by ")
     for page in pages:
         info = (page.get("imageinfo") or [{}])[0]
         mime = (info.get("mime") or "").lower()

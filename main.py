@@ -160,6 +160,40 @@ def wrap(draw, value, fnt, max_width):
         result.append(line)
     return result
 
+def make_fallback_art(query, destination, sports=False):
+    """Create an original local visual when every free image/video source is unavailable."""
+    from PIL import ImageFilter
+    canvas = Image.new("RGB", (W, H), (12, 20, 42))
+    draw = ImageDraw.Draw(canvas, "RGBA")
+    # Layered geometric shapes create a distinct, royalty-free background without external APIs.
+    palette = ([(12, 75, 105), (20, 125, 115)] if sports else [(36, 48, 105), (105, 55, 125)])
+    draw.ellipse((-260, 180, 780, 1220), fill=(*palette[0], 150))
+    draw.ellipse((420, 720, 1450, 1750), fill=(*palette[1], 125))
+    draw.ellipse((560, -300, 1320, 460), outline=(255, 255, 255, 55), width=18)
+    for i in range(7):
+        y = 280 + i * 190
+        draw.arc((80, y, 1000, y + 360), start=190, end=350,
+                 fill=(255, 255, 255, 35), width=8)
+    label = "SPOR" if sports else "VAY BE!"
+    draw.rounded_rectangle((70, 100, 430, 205), radius=32,
+                           fill=(0, 0, 0, 115), outline=(255, 255, 255, 100), width=3)
+    draw.text((105, 128), label, font=font(48), fill=(255, 255, 255, 255))
+    words = " ".join(str(query).split()[:5]).upper()
+    lines = wrap(draw, words, font(58), 850)
+    y = 720
+    for line in lines[:3]:
+        draw.text((90, y), line, font=font(58), fill=(255, 226, 110, 255),
+                  stroke_width=2, stroke_fill=(0, 0, 0, 180))
+        y += 86
+    draw.text((90, 1010), "ÖZGÜN GÖRSEL", font=font(30), fill=(220, 235, 255, 220))
+    canvas = canvas.filter(ImageFilter.GaussianBlur(0.3))
+    canvas.save(destination, "JPEG", quality=92)
+    return {"title": "Original locally generated graphic",
+            "artist": "Daily Shorts Automation",
+            "license": "Original generated graphic",
+            "url": "https://github.com/maris5454/daily-shorts-automation",
+            "provider": "Local fallback"}
+
 def commons_image(query, destination):
     # Retry progressively broader Commons searches; a single missing image must not stop the whole video.
     terms = [query, query.replace(" inside ", " "), query.split()[0], "honey bee" if "bee" in query else query.split()[0]]
@@ -657,17 +691,30 @@ def main():
         scene_duration = total / 5
         credits, concat_lines = [], []
         if story.get("media") == "sports_video":
-            # Sports stories require five real, independently licensed video clips.
+            # Prefer licensed stock footage; if every free provider fails, use original local motion graphics.
             for i, query in enumerate(story["queries"]):
                 source_video = os.path.join(td, f"sports_source_{i}.webm")
                 overlay = os.path.join(td, f"sports_overlay_{i}.png")
                 clip = os.path.join(td, f"clip_{i}.mp4")
-                source = find_sports_video(query, source_video)
-                credits.append(f'{source["title"]} — {source["artist"]} — {source["license"]} — {source["url"]}')
-                if source.get("provider") in ("Pexels", "Pixabay"):
-                    credits.append(f'Video provided by {source["provider"]} — https://www.{source["provider"].lower()}.com')
                 make_video_overlay(story["tr"], story["en"], i, overlay)
-                make_sports_clip(source_video, overlay, scene_duration, clip)
+                try:
+                    source = find_sports_video(query, source_video)
+                    credits.append(f'{source["title"]} — {source["artist"]} — {source["license"]} — {source["url"]}')
+                    if source.get("provider") in ("Pexels", "Pixabay"):
+                        credits.append(f'Video provided by {source["provider"]} — https://www.{source["provider"].lower()}.com')
+                    make_sports_clip(source_video, overlay, scene_duration, clip)
+                except Exception as exc:
+                    print("All free sports footage sources failed; using original motion graphic:", query, str(exc)[:180])
+                    still = os.path.join(td, f"sports_fallback_{i}.jpg")
+                    make_fallback_art(query, still, sports=True)
+                    subprocess.run([
+                        "ffmpeg", "-y", "-loop", "1", "-i", still, "-i", overlay,
+                        "-t", str(scene_duration),
+                        "-filter_complex", "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,zoompan=z='min(zoom+0.0007,1.08)':d=300:s=1080x1920:fps=30[bg];[1:v]format=rgba[ov];[bg][ov]overlay=0:0,format=yuv420p[outv]",
+                        "-map", "[outv]", "-an", "-c:v", "libx264", "-preset", "veryfast",
+                        "-crf", "23", "-r", str(FPS), clip
+                    ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                    credits.append("Original locally generated sports graphic — no external footage used.")
                 concat_lines.append(f"file '{clip}'")
         else:
             last_good_photo = None
@@ -681,12 +728,14 @@ def main():
                     last_good_photo = photo
                     last_good_source = source
                 except Exception as exc:
-                    if last_good_photo is None:
-                        raise
-                    # A single failed image search must not cancel the daily upload.
-                    Path(photo).write_bytes(Path(last_good_photo).read_bytes())
-                    source = last_good_source
-                    print("Image search failed; reusing the last credited image:", query, str(exc)[:160])
+                    print("Wikimedia image search failed; creating original local fallback art:", query, str(exc)[:180])
+                    make_fallback_art(query, photo, sports=False)
+                    source = {"title": "Original locally generated graphic",
+                              "artist": "Daily Shorts Automation",
+                              "license": "Original generated graphic",
+                              "url": "https://github.com/maris5454/daily-shorts-automation"}
+                    last_good_photo = photo
+                    last_good_source = source
                 safe_title = str(source["title"]).replace("<", "").replace(">", "").strip()
                 safe_license = str(source["license"]).replace("<", "").replace(">", "").strip()
                 credits.append(f'{safe_title} — {safe_license} — {source["url"]}')

@@ -506,14 +506,9 @@ def upload(path, story, credits):
 
 def main():
     category = os.getenv("SHORTS_CATEGORY", "all").strip().lower()
-    has_stock_video_api = any(os.getenv(key, "").strip() for key in ("PEXELS_API_KEY", "PIXABAY_API_KEY"))
-    if category == "sports" and not has_stock_video_api:
-        print("No Pexels/Pixabay video key is configured; switching to the general content rotation.")
-        category = "all"
     candidates = [
         item for item in STORIES
-        if (category != "sports" or item.get("media") == "sports_video")
-        and (has_stock_video_api or item.get("media") != "sports_video")
+        if category != "sports" or item.get("media") == "sports_video"
     ]
     story = random.choice(candidates or STORIES)
     print("Selected story:", story["title"])

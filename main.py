@@ -531,18 +531,44 @@ def generate_story_with_gemini(category="all"):
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.85}
     }
-    url = ("https://generativelanguage.googleapis.com/v1beta/models/"
-           "gemini-2.5-flash:generateContent?key=" + urllib.parse.quote(api_key))
-    req = urllib.request.Request(
-        url, data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", "User-Agent": "DailyShortsBot/1.0"},
-        method="POST"
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=45) as response:
-            data = json.loads(response.read().decode("utf-8"))
-        raw = data["candidates"][0]["content"]["parts"][0]["text"]
-        story = json.loads(raw)
+    # Prefer Google's current Flash alias, then try stable model IDs for compatibility.
+    models = [
+        os.getenv("GEMINI_MODEL", "gemini-flash-latest").strip(),
+        "gemini-3.8-flash",
+        "gemini-3.5-flash-lite",
+    ]
+    tried = set()
+    data = None
+    errors = []
+    for model in models:
+        if not model or model in tried:
+            continue
+        tried.add(model)
+        url = ("https://generativelanguage.googleapis.com/v1beta/models/"
+               + urllib.parse.quote(model) + ":generateContent?key=" + urllib.parse.quote(api_key))
+        req = urllib.request.Request(
+            url, data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json", "User-Agent": "DailyShortsBot/1.0"},
+            method="POST"
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=45) as response:
+                data = json.loads(response.read().decode("utf-8"))
+            print("Gemini model used:", model)
+            break
+        except Exception as exc:
+            detail = ""
+            if hasattr(exc, "read"):
+                try:
+                    detail = exc.read().decode("utf-8", errors="replace")[:300]
+                except Exception:
+                    pass
+            errors.append(model + ": " + str(exc) + (" " + detail if detail else ""))
+            print("Gemini model unavailable; trying next:", model, str(exc)[:160])
+    if data is None:
+        raise RuntimeError("All Gemini models failed: " + " | ".join(errors)[:700])
+    raw = data["candidates"][0]["content"]["parts"][0]["text"]
+    story = json.loads(raw)
         required = ("tr", "en", "title", "tags", "queries", "media")
         if any(key not in story for key in required):
             raise ValueError("Gemini response missing required fields")

@@ -523,6 +523,9 @@ def generate_story_with_gemini(category="all"):
         "general knowledge, riddles, mini stories, football or other sports, or cautious "
         "general health education. Health content must be non-diagnostic, evidence-based, "
         "and must not give treatment instructions. Do not choose gardening or agriculture. "
+        "Never choose sumo wrestling. For sports, rotate across football, basketball, tennis, "
+        "volleyball, athletics, swimming, gymnastics, cycling and motorsports; avoid repeating "
+        "the same sport in consecutive uploads. "
         + ("The topic MUST be sports." if category == "sports" else
            "Avoid sports this time; choose a non-sports topic." if category == "non_sports" else
            "Choose any allowed topic.")

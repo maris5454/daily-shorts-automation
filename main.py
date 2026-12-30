@@ -504,13 +504,80 @@ def upload(path, story, credits):
     ).execute()
     print("Published:", result.get("id"))
 
+
+def generate_story_with_gemini(category="all"):
+    """Create one original Turkish Short; return None for a safe fallback to the built-in library."""
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        print("Gemini key missing; using built-in story library.")
+        return None
+    prompt = (
+        "Create one original, family-friendly YouTube Shorts script in Turkish. "
+        "Return ONLY valid JSON with keys tr, en, title, tags, queries, and media. "
+        "tr: natural spoken Turkish narration, about 75-115 words, strong first-sentence hook, "
+        "accurate and engaging, no unsupported claims. en: concise English subtitle translation. "
+        "title: compelling Turkish title under 90 characters. tags: exactly 4 short relevant tags, "
+        "without #. queries: exactly 5 specific English visual-search phrases. "
+        "media must be 'sports_video' for a sports topic and 'images' otherwise. "
+        "Choose a varied topic from science, history, animals, technology, space, nature, "
+        "general knowledge, riddles, mini stories, football or other sports, or cautious "
+        "general health education. Health content must be non-diagnostic, evidence-based, "
+        "and must not give treatment instructions. Do not choose gardening or agriculture. "
+        + ("The topic MUST be sports." if category == "sports" else
+           "Avoid sports this time; choose a non-sports topic." if category == "non_sports" else
+           "Choose any allowed topic.")
+    )
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.85}
+    }
+    url = ("https://generativelanguage.googleapis.com/v1beta/models/"
+           "gemini-2.5-flash:generateContent?key=" + urllib.parse.quote(api_key))
+    req = urllib.request.Request(
+        url, data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "User-Agent": "DailyShortsBot/1.0"},
+        method="POST"
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=45) as response:
+            data = json.loads(response.read().decode("utf-8"))
+        raw = data["candidates"][0]["content"]["parts"][0]["text"]
+        story = json.loads(raw)
+        required = ("tr", "en", "title", "tags", "queries", "media")
+        if any(key not in story for key in required):
+            raise ValueError("Gemini response missing required fields")
+        if not all(isinstance(story[k], str) and story[k].strip() for k in ("tr", "en", "title")):
+            raise ValueError("Gemini returned empty script fields")
+        if not isinstance(story["tags"], list) or len(story["tags"]) != 4:
+            raise ValueError("Gemini returned invalid tags")
+        if not isinstance(story["queries"], list) or len(story["queries"]) != 5:
+            raise ValueError("Gemini returned invalid visual queries")
+        if story["media"] not in ("images", "sports_video"):
+            raise ValueError("Gemini returned invalid media type")
+        if category == "sports" and story["media"] != "sports_video":
+            raise ValueError("Gemini did not return a sports video story")
+        if category == "non_sports" and story["media"] == "sports_video":
+            raise ValueError("Gemini returned sports when non-sports was requested")
+        story["tags"] = [str(tag).strip().lstrip("#") for tag in story["tags"]]
+        story["queries"] = [str(q).strip() for q in story["queries"]]
+        print("Story provider: Google Gemini")
+        return story
+    except Exception as exc:
+        print("Gemini unavailable or response invalid; using built-in stories:", str(exc)[:240])
+        return None
+
+
 def main():
     category = os.getenv("SHORTS_CATEGORY", "all").strip().lower()
     candidates = [
         item for item in STORIES
         if category != "sports" or item.get("media") == "sports_video"
     ]
-    story = random.choice(candidates or STORIES)
+    # Use Gemini for a fresh original script; fall back to the existing curated library.
+    gemini_category = "sports" if category == "sports" else "non_sports" if category == "all" else "all"
+    story = generate_story_with_gemini(gemini_category)
+    if story is None:
+        story = random.choice(candidates or STORIES)
     print("Selected story:", story["title"])
     with tempfile.TemporaryDirectory() as td:
         audio = os.path.join(td, "voice.mp3")

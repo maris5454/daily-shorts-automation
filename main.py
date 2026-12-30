@@ -506,11 +506,12 @@ def upload(path, story, credits):
 
 
 def generate_story_with_gemini(category="all"):
-    """Create one original Turkish Short; return None for a safe fallback to the built-in library."""
+    """Create one original Turkish Short using the paid Gemini Pro-class model."""
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
         print("Gemini key missing; using built-in story library.")
         return None
+
     prompt = (
         "Create one original, family-friendly YouTube Shorts script in Turkish. "
         "Return ONLY valid JSON with keys tr, en, title, tags, queries, and media. "
@@ -523,59 +524,50 @@ def generate_story_with_gemini(category="all"):
         "general knowledge, riddles, mini stories, football or other sports, or cautious "
         "general health education. Health content must be non-diagnostic, evidence-based, "
         "and must not give treatment instructions. Do not choose gardening or agriculture. "
-        "Never choose sumo wrestling. For sports, rotate across football, basketball, tennis, "
-        "volleyball, athletics, swimming, gymnastics, cycling and motorsports; avoid repeating "
-        "the same sport in consecutive uploads. "
+        "For sports, rotate across football, basketball, tennis, volleyball, athletics, swimming, "
+        "gymnastics, cycling and motorsports; avoid repeating the same sport in consecutive uploads. "
         + ("The topic MUST be sports." if category == "sports" else
            "Avoid sports this time; choose a non-sports topic." if category == "non_sports" else
            "Choose any allowed topic.")
     )
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.85}
+        "generationConfig": {
+            "responseMimeType": "application/json",
+            "maxOutputTokens": 1200,
+            "thinkingConfig": {"thinkingLevel": "MEDIUM"}
+        }
     }
-    # Prefer Google's current Flash alias, then try stable model IDs for compatibility.
-    models = [
-        os.getenv("GEMINI_MODEL", "gemini-flash-latest").strip(),
-        "gemini-3.8-flash",
-        "gemini-3.5-flash-lite",
-    ]
-    tried = set()
-    data = None
-    errors = []
-    for model in models:
-        if not model or model in tried:
-            continue
-        tried.add(model)
-        url = ("https://generativelanguage.googleapis.com/v1beta/models/"
-               + urllib.parse.quote(model) + ":generateContent?key=" + urllib.parse.quote(api_key))
-        req = urllib.request.Request(
-            url, data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json", "User-Agent": "DailyShortsBot/1.0"},
-            method="POST"
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=45) as response:
-                data = json.loads(response.read().decode("utf-8"))
-            print("Gemini model used:", model)
-            break
-        except Exception as exc:
-            detail = ""
-            if hasattr(exc, "read"):
-                try:
-                    detail = exc.read().decode("utf-8", errors="replace")[:300]
-                except Exception:
-                    pass
-            errors.append(model + ": " + str(exc) + (" " + detail if detail else ""))
-            print("Gemini model unavailable; trying next:", model, str(exc)[:160])
-    if data is None:
-        raise RuntimeError("All Gemini models failed: " + " | ".join(errors)[:700])
-    raw = data["candidates"][0]["content"]["parts"][0]["text"]
-    story = json.loads(raw)
+
+    # Gemini 4 Carbon is the current public successor in Google's Pro-class line.
+    # Do not silently fall back to Flash; the user explicitly requested Pro.
+    model = os.getenv("GEMINI_MODEL", "gemini-4-carbon").strip()
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        + urllib.parse.quote(model) + ":generateContent"
+    )
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "x-goog-api-key": api_key,
+            "User-Agent": "DailyShortsBot/1.0"
+        },
+        method="POST"
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=60) as response:
+            data = json.loads(response.read().decode("utf-8"))
+        raw = data["candidates"][0]["content"]["parts"][0]["text"]
+        story = json.loads(raw)
+
         required = ("tr", "en", "title", "tags", "queries", "media")
         if any(key not in story for key in required):
             raise ValueError("Gemini response missing required fields")
-        if not all(isinstance(story[k], str) and story[k].strip() for k in ("tr", "en", "title")):
+        if not all(isinstance(story[k], str) and story[k].strip()
+                   for k in ("tr", "en", "title")):
             raise ValueError("Gemini returned empty script fields")
         if not isinstance(story["tags"], list) or len(story["tags"]) != 4:
             raise ValueError("Gemini returned invalid tags")
@@ -587,14 +579,24 @@ def generate_story_with_gemini(category="all"):
             raise ValueError("Gemini did not return a sports video story")
         if category == "non_sports" and story["media"] == "sports_video":
             raise ValueError("Gemini returned sports when non-sports was requested")
+
         story["tags"] = [str(tag).strip().lstrip("#") for tag in story["tags"]]
         story["queries"] = [str(q).strip() for q in story["queries"]]
-        print("Story provider: Google Gemini")
+        print("Gemini model used:", model)
+        print("Story provider: Google Gemini Pro-class")
         return story
     except Exception as exc:
-        print("Gemini unavailable or response invalid; using built-in stories:", str(exc)[:240])
+        detail = ""
+        if hasattr(exc, "read"):
+            try:
+                detail = exc.read().decode("utf-8", errors="replace")[:300]
+            except Exception:
+                pass
+        print(
+            "Gemini Pro request or response failed; using built-in stories:",
+            str(exc)[:240], detail
+        )
         return None
-
 
 def story_fingerprint(story):
     # Normalize title and narration so small punctuation changes cannot cause a duplicate upload.

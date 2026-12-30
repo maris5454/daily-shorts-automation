@@ -596,17 +596,55 @@ def generate_story_with_gemini(category="all"):
         return None
 
 
+def story_fingerprint(story):
+    # Normalize title and narration so small punctuation changes cannot cause a duplicate upload.
+    import re, unicodedata
+    text = (str(story.get("title", "")) + " " + str(story.get("tr", ""))).casefold()
+    text = unicodedata.normalize("NFKD", text)
+    return re.sub(r"[^a-z0-9ğüşöçıİ]", "", text)
+
+def load_story_history():
+    path = Path(".cache/shorts_history.json")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+def save_story_history(history, story):
+    path = Path(".cache/shorts_history.json")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    history.append({"fingerprint": story_fingerprint(story), "title": story.get("title", "")})
+    path.write_text(json.dumps(history[-60:], ensure_ascii=False, indent=2), encoding="utf-8")
+
 def main():
     category = os.getenv("SHORTS_CATEGORY", "all").strip().lower()
     candidates = [
         item for item in STORIES
         if category != "sports" or item.get("media") == "sports_video"
     ]
-    # Use Gemini for a fresh original script; fall back to the existing curated library.
+    history = load_story_history()
+    used = {item.get("fingerprint") for item in history if isinstance(item, dict)}
+    # Ask Gemini for a fresh script, retrying if it repeats a previously published one.
     gemini_category = "sports" if category == "sports" else "non_sports" if category == "all" else "all"
-    story = generate_story_with_gemini(gemini_category)
+    story = None
+    for attempt in range(4):
+        candidate = generate_story_with_gemini(gemini_category)
+        if candidate is None:
+            break
+        if story_fingerprint(candidate) not in used:
+            story = candidate
+            break
+        print("Duplicate Gemini story rejected; requesting a new script:", candidate.get("title", ""))
     if story is None:
-        story = random.choice(candidates or STORIES)
+        fresh = [item for item in (candidates or STORIES) if story_fingerprint(item) not in used]
+        if not fresh:
+            # If all curated stories were recently used, allow rotation only after history expires.
+            fresh = candidates or STORIES
+            print("All fallback stories have been used; rotating oldest history.")
+            history = []
+            used = set()
+        story = random.choice(fresh)
     print("Selected story:", story["title"])
     with tempfile.TemporaryDirectory() as td:
         audio = os.path.join(td, "voice.mp3")
@@ -676,6 +714,8 @@ def main():
             raise RuntimeError(f"Video süresi hedef dışında (10–60 saniye): {final_duration:.1f} saniye. Yayın iptal edildi.")
         print(f"Video hazır: {final_duration:.1f} saniye, 5 farklı görsel sahne, Türkçe ses ve İngilizce altyazı.")
         upload(final_video, story, credits)
+        # Persist successful uploads in the Actions cache so scheduled runs avoid repeats.
+        save_story_history(history, story)
 
 if __name__ == "__main__":
     main()
